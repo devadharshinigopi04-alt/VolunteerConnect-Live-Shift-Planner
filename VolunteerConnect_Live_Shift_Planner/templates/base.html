@@ -1,0 +1,35 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}VolunteerConnect{% endblock %}</title>
+<style>
+:root{--navy:#14243a;--blue:#1687c9;--cyan:#dff5fb;--bg:#f4f7fb;--ink:#233247;--muted:#718096;--line:#e3eaf1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Arial,sans-serif}
+header{background:var(--navy);color:white;padding:15px 5%;display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+.brand{font-size:20px;font-weight:800;letter-spacing:.3px}.brand span{color:#5bd0ef}
+nav{display:flex;gap:15px;align-items:center;flex-wrap:wrap}nav a{color:#eaf5ff;text-decoration:none}
+main{max-width:1120px;margin:28px auto;padding:0 18px}.hero{background:linear-gradient(120deg,#14243a,#176c9e);color:white;padding:28px;border-radius:18px;margin-bottom:22px}
+.hero h1{margin:0 0 8px;font-size:29px}.hero p{margin:0;color:#d8eaf5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:16px}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 5px 18px #1b38500a;margin-bottom:16px}
+.card h2,.card h3{margin-top:0}.muted{color:var(--muted);font-size:13px}.btn{display:inline-block;border:0;border-radius:8px;background:var(--blue);color:white;padding:9px 14px;text-decoration:none;cursor:pointer;font-weight:700}
+.btn.secondary{background:#e8f3fa;color:#17648e}.btn.danger{background:#b83d4b}.btn.small{padding:6px 10px;font-size:13px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #cbd6e2;border-radius:8px;margin:5px 0 12px;font:inherit}
+label{font-weight:700;font-size:14px}form p{margin:8px 0}.messages{padding:0;list-style:none}.messages li{padding:10px 14px;background:#e8f7ee;border-radius:8px;margin-bottom:8px}.messages li.error{background:#fff0f0}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{background:#f1f6fa}
+.pill{display:inline-block;padding:3px 9px;border-radius:20px;background:#e2f5fb;color:#17648e;font-size:12px;font-weight:bold}
+.bar{height:8px;background:#edf1f5;border-radius:8px;overflow:hidden;margin:8px 0}.bar span{display:block;height:100%;background:#22a6c7}
+footer{text-align:center;color:var(--muted);padding:25px;font-size:12px}
+@media(max-width:600px){header{padding:14px}main{margin:18px auto}.hero h1{font-size:23px}table{font-size:13px}}
+</style>
+</head><body>
+<header><div class="brand">Volunteer<span>Connect</span></div>
+<nav>{% if user.is_authenticated %}<a href="{% url 'dashboard' %}">Dashboard</a><a href="{% url 'event_create' %}">Create event</a><a href="{% url 'announcement_create' %}">Announcement</a><a href="{% url 'audit_logs' %}">Audit</a><span>{{ user.username }}</span><form method="post" action="{% url 'logout' %}" style="margin:0">{% csrf_token %}<button class="btn small secondary">Logout</button></form>{% else %}<a href="{% url 'login' %}">Login</a><a href="{% url 'register' %}">Register</a>{% endif %}</nav></header>
+<main>
+{% if messages %}<ul class="messages">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>{% endif %}
+{% block content %}{% endblock %}
+</main><footer>VolunteerConnect · Live Shift Planner · Django mini project</footer>
+{% block scripts %}{% endblock %}
+</body></html>
