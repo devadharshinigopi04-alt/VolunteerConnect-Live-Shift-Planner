@@ -57,57 +57,118 @@ def dashboard(request):
     })
 
 @login_required
+def event_detail(request, pk):
+    event = get_object_or_404(Event.objects.select_related("zone"), pk=pk)
+    shifts = event.shifts.all()
+    my_signups = {
+        s.shift_id: s
+        for s in Signup.objects.filter(volunteer=request.user, shift__event=event)
+    }
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+    return render(request, "planner/event_detail.html", {
+        "event": event,
+        "shifts": shifts,
+        "my_signups": my_signups,
+        "profile": profile,
+    })
+    
+@login_required
 def signup_shift(request, pk):
     if request.method != "POST":
         return redirect("dashboard")
+
     with transaction.atomic():
-        shift = get_object_or_404(Shift.objects.select_for_update().select_related("event"), pk=pk)
-        existing = Signup.objects.filter(shift=shift, volunteer=request.user).first()
+        shift = get_object_or_404(
+            Shift.objects.select_for_update().select_related("event"),
+            pk=pk
+        )
+
+        existing = Signup.objects.filter(
+            shift=shift,
+            volunteer=request.user
+        ).first()
+
         if existing and existing.status == "CONFIRMED":
             messages.info(request, "You are already signed up for this shift.")
             return redirect("event_detail", pk=shift.event_id)
+
         if shift.ends_at <= timezone.now():
             messages.error(request, "This shift has already ended.")
             return redirect("event_detail", pk=shift.event_id)
+
         overlap = Signup.objects.filter(
-            volunteer=request.user, status="CONFIRMED",
-            shift__starts_at__lt=shift.ends_at, shift__ends_at__gt=shift.starts_at
+            volunteer=request.user,
+            status="CONFIRMED",
+            shift__starts_at__lt=shift.ends_at,
+            shift__ends_at__gt=shift.starts_at
         ).exclude(shift=shift).exists()
+
         if overlap:
             messages.error(request, "Schedule conflict: you already have an overlapping confirmed shift.")
             return redirect("event_detail", pk=shift.event_id)
-        confirmed = Signup.objects.filter(shift=shift, status="CONFIRMED").count()
+
+        confirmed = Signup.objects.filter(
+            shift=shift,
+            status="CONFIRMED"
+        ).count()
+
         if confirmed >= shift.capacity:
             messages.error(request, "Sorry, this shift is full. Please choose another vacancy.")
             return redirect("event_detail", pk=shift.event_id)
+
         try:
             if existing:
                 existing.status = "CONFIRMED"
                 existing.save(update_fields=["status", "updated_at"])
                 signup = existing
             else:
-                signup = Signup.objects.create(shift=shift, volunteer=request.user)
-            AuditLog.objects.create(actor=request.user, action="SHIFT_SIGNUP", object_type="Signup",
-                                    object_id=signup.id, new_state=f"shift={shift.id}; status=CONFIRMED")
+                signup = Signup.objects.create(
+                    shift=shift,
+                    volunteer=request.user
+                )
+
+            AuditLog.objects.create(
+                actor=request.user,
+                action="SHIFT_SIGNUP",
+                object_type="Signup",
+                object_id=signup.id,
+                new_state=f"shift={shift.id}; status=CONFIRMED"
+            )
+
             Attendance.objects.get_or_create(signup=signup)
             messages.success(request, "Your shift signup is confirmed.")
+
         except IntegrityError:
             messages.error(request, "This signup was already processed. Refresh and try again.")
+
     return redirect("event_detail", pk=shift.event_id)
+
+
 
 @login_required
 def withdraw_signup(request, pk):
     if request.method != "POST":
         return redirect("dashboard")
-    signup = get_object_or_404(Signup, pk=pk, volunteer=request.user)
+
+    signup = get_object_or_404(
+        Signup.objects.select_related("shift__event"),
+        pk=pk,
+        volunteer=request.user
+    )
+
     if signup.status == "CONFIRMED":
-        old = signup.status
         signup.status = "WITHDRAWN"
         signup.save(update_fields=["status", "updated_at"])
-        AuditLog.objects.create(actor=request.user, action="WITHDRAW_SIGNUP", object_type="Signup",
-                                object_id=signup.id, old_state=old, new_state=signup.status)
-        messages.success(request, "You have withdrawn from the shift.")
-    return redirect("dashboard")
+        AuditLog.objects.create(
+            actor=request.user,
+            action="SHIFT_WITHDRAW",
+            object_type="Signup",
+            object_id=signup.id
+        )
+        messages.success(request, "Your shift signup has been withdrawn.")
+
+    return redirect("event_detail", pk=signup.shift.event_id)
 
 @login_required
 @role_required("ORGANIZER", "ZONE_LEAD", "ADMIN")
