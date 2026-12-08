@@ -26,22 +26,35 @@ def register(request):
 def dashboard(request):
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
     events = Event.objects.select_related("zone").prefetch_related("shifts").filter(ends_at__gte=timezone.now())
+
     if profile.role == "VOLUNTEER" and profile.zone_id:
         events = events.filter(zone=profile.zone)
-    query = request.GET.get("q", "").strip()
-    if query:
-        events = events.filter(Q(title__icontains=query) | Q(description__icontains=query) | Q(location__icontains=query))
-    signups = Signup.objects.filter(volunteer=request.user, status="CONFIRMED").select_related("shift__event")
-    announcements = Announcement.objects.all().select_related("created_by").order_by("-id")[:6]
-    })
 
-@login_required
-def event_detail(request, pk):
-    event = get_object_or_404(Event.objects.select_related("zone"), pk=pk)
-    shifts = event.shifts.all()
-    my_signups = {s.shift_id: s for s in Signup.objects.filter(volunteer=request.user, shift__event=event)}
-    profile, _ = UserProfile.objects.get_or_create(user=request.user)
-    return render(request, "planner/event_detail.html", {"event": event, "shifts": shifts, "my_signups": my_signups, "profile": profile})
+    query = request.GET.get("q", "").strip()
+
+    if query:
+        events = events.filter(
+            Q(title__icontains=query) |
+            Q(description__icontains=query) |
+            Q(location__icontains=query)
+        )
+
+    signups = Signup.objects.filter(
+        volunteer=request.user,
+        status="CONFIRMED"
+    ).select_related("shift__event")
+
+    announcements = Announcement.objects.all().select_related("created_by").order_by("-id")[:6]
+
+    return render(request, "planner/dashboard.html", {
+        "events": events,
+        "signups": signups,
+        "announcements": announcements,
+        "profile": profile,
+        "query": query,
+        "volunteer_count": UserProfile.objects.filter(role="VOLUNTEER").count(),
+        "shift_count": Shift.objects.filter(ends_at__gte=timezone.now()).count(),
+    })
 
 @login_required
 def signup_shift(request, pk):
