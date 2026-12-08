@@ -32,12 +32,7 @@ def dashboard(request):
     if query:
         events = events.filter(Q(title__icontains=query) | Q(description__icontains=query) | Q(location__icontains=query))
     signups = Signup.objects.filter(volunteer=request.user, status="CONFIRMED").select_related("shift__event")
-   announcements = Announcement.objects.all().select_related("created_by").order_by("-id")[:6]
-    return render(request, "planner/dashboard.html", {
-        "events": events, "signups": signups, "announcements": announcements,
-        "profile": profile, "query": query,
-        "volunteer_count": UserProfile.objects.filter(role="VOLUNTEER").count(),
-        "shift_count": Shift.objects.filter(ends_at__gte=timezone.now()).count(),
+    announcements = Announcement.objects.all().select_related("created_by").order_by("-id")[:6]
     })
 
 @login_required
